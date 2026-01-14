@@ -87,25 +87,26 @@ export default function Command() {
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
       const worklogs = await getWorklogs(formatDate(sevenDaysAgo), today);
 
-      // Build unique issues list with latest status
+      // Build unique issues list with aggregated time
       const issueMap = new Map<string, RecentIssue>();
       for (const w of worklogs) {
-        if (w.issueKey && !issueMap.has(w.issueKey)) {
-          issueMap.set(w.issueKey, {
-            issueKey: w.issueKey,
-            issueSummary: w.issueSummary || "",
-            status: w.issueStatus,
-          });
+        if (w.issueKey) {
+          const existing = issueMap.get(w.issueKey);
+          if (existing) {
+            existing.totalSeconds = (existing.totalSeconds || 0) + w.timeSpentSeconds;
+          } else {
+            issueMap.set(w.issueKey, {
+              issueKey: w.issueKey,
+              issueSummary: w.issueSummary || "",
+              status: w.issueStatus,
+              totalSeconds: w.timeSpentSeconds,
+            });
+          }
         }
       }
 
       const issues = Array.from(issueMap.values());
       setRecentIssues(issues);
-
-      // Update cache
-      for (const issue of issues) {
-        await addRecentIssueWithSummary(issue.issueKey, issue.issueSummary, issue.status);
-      }
     } catch (error) {
       // Keep cached data on error
       console.error("Failed to fetch fresh data:", error);
@@ -236,6 +237,9 @@ export default function Command() {
               accessories={[
                 issue.status
                   ? { tag: { value: issue.status, color: getStatusColor(issue.status) } }
+                  : {},
+                issue.totalSeconds
+                  ? { text: formatDuration(issue.totalSeconds) }
                   : {},
                 currentState?.issueKey === issue.issueKey
                   ? { tag: { value: "Active", color: Color.Green } }

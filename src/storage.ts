@@ -1,5 +1,19 @@
 import { LocalStorage } from "@raycast/api";
 import { TrackingState, DEFAULT_TRACKING_STATE, Worklog } from "./types";
+import { writeFileSync, mkdirSync } from "fs";
+import { join } from "path";
+import { homedir } from "os";
+
+const STATE_DIR = join(homedir(), ".clockwork-tracking");
+const STATE_FILE = join(STATE_DIR, "state.json");
+
+function ensureStateDir() {
+  try {
+    mkdirSync(STATE_DIR, { recursive: true });
+  } catch {
+    // Ignore
+  }
+}
 
 const TRACKING_STATE_KEY = "tracking-state";
 const RECENT_ISSUES_KEY = "recent-issues";
@@ -27,10 +41,24 @@ export async function getTrackingState(): Promise<TrackingState> {
 
 export async function setTrackingState(state: TrackingState): Promise<void> {
   await LocalStorage.setItem(TRACKING_STATE_KEY, JSON.stringify(state));
+  // Write to file for script command access
+  try {
+    ensureStateDir();
+    writeFileSync(STATE_FILE, JSON.stringify(state));
+  } catch {
+    // Ignore file write errors
+  }
 }
 
 export async function clearTrackingState(): Promise<void> {
   await LocalStorage.setItem(TRACKING_STATE_KEY, JSON.stringify(DEFAULT_TRACKING_STATE));
+  // Write to file for script command access
+  try {
+    ensureStateDir();
+    writeFileSync(STATE_FILE, JSON.stringify(DEFAULT_TRACKING_STATE));
+  } catch {
+    // Ignore file write errors
+  }
 }
 
 export async function getRecentIssues(): Promise<string[]> {
@@ -81,6 +109,7 @@ export interface RecentIssue {
   issueKey: string;
   issueSummary: string;
   status?: string;
+  totalSeconds?: number;
 }
 
 export async function getRecentIssuesWithSummary(): Promise<RecentIssue[]> {

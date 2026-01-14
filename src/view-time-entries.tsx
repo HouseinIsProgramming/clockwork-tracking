@@ -9,6 +9,7 @@ import {
   getPreferenceValues,
   launchCommand,
   LaunchType,
+  Color,
 } from "@raycast/api";
 import { getWorklogs, startTimer, stopTimer } from "./api";
 import {
@@ -20,8 +21,15 @@ import {
   setCachedWorklogs,
   addRecentIssueWithSummary,
 } from "./storage";
-import { formatDuration, formatDateTime, getDateRange, getElapsedTime } from "./utils";
+import { formatDuration, getDateRange, getElapsedTime } from "./utils";
 import { Worklog, Preferences, DatePeriod, TrackingState } from "./types";
+
+interface IssueGroup {
+  issueKey: string;
+  issueSummary: string;
+  issueStatus?: string;
+  totalSeconds: number;
+}
 
 const PERIODS: { id: DatePeriod; title: string }[] = [
   { id: "last-7-days", title: "Last 7 Days" },
@@ -30,6 +38,38 @@ const PERIODS: { id: DatePeriod; title: string }[] = [
   { id: "this-week", title: "This Week" },
   { id: "this-month", title: "This Month" },
 ];
+
+function getStatusColor(status?: string): Color {
+  if (!status) return Color.SecondaryText;
+  const s = status.toLowerCase();
+  if (s.includes("done") || s.includes("closed") || s.includes("resolved")) return Color.Green;
+  if (s.includes("testing") || s.includes("review") || s.includes("qa")) return Color.Blue;
+  if (s.includes("progress") || s.includes("development")) return Color.Yellow;
+  return Color.SecondaryText;
+}
+
+function getStatusGroup(status?: string): string {
+  if (!status) return "Other";
+  const s = status.toLowerCase();
+  if (s.includes("progress") || s.includes("development")) return "In Progress";
+  if (s.includes("testing") || s.includes("review") || s.includes("qa")) return "Testing";
+  if (s.includes("done") || s.includes("closed") || s.includes("resolved")) return "Done";
+  if (s.includes("backlog")) return "Backlog";
+  if (s.includes("to do") || s.includes("todo") || s.includes("open")) return "To Do";
+  return status;
+}
+
+function getStatusOrder(group: string): number {
+  const order: Record<string, number> = {
+    "In Progress": 0,
+    "Testing": 1,
+    "To Do": 2,
+    "Backlog": 3,
+    "Done": 4,
+    "Other": 5,
+  };
+  return order[group] ?? 99;
+}
 
 export default function Command() {
   const [period, setPeriod] = useState<DatePeriod>("last-7-days");
@@ -43,21 +83,18 @@ export default function Command() {
   }, [period]);
 
   async function loadData() {
-    // Load cached data first for instant display
+    setIsLoading(true);
     const [cached, state] = await Promise.all([getCachedWorklogs(period), getTrackingState()]);
     if (cached && cached.length > 0) {
       setWorklogs(cached);
-      setIsLoading(false);
     }
     setLocalTrackingState(state);
 
-    // Fetch fresh data in background
     try {
       const entries = await fetchWorklogs();
       setWorklogs(entries);
       await setCachedWorklogs(period, entries);
 
-      // Store unique issues for start-tracking list
       const seen = new Set<string>();
       for (const entry of entries) {
         if (entry.issueKey && !seen.has(entry.issueKey)) {
@@ -80,8 +117,7 @@ export default function Command() {
 
   async function fetchWorklogs(): Promise<Worklog[]> {
     const { start, end } = getDateRange(period);
-    const entries = await getWorklogs(start, end);
-    return entries.sort((a, b) => new Date(b.started).getTime() - new Date(a.started).getTime());
+    return getWorklogs(start, end);
   }
 
   async function handleStartTracking(issueKey: string) {
@@ -149,11 +185,45 @@ export default function Command() {
     }
   }
 
-  const totalSeconds = worklogs.reduce((sum: number, w: Worklog) => sum + w.timeSpentSeconds, 0);
+  // Group worklogs by issue
+  const issueMap = new Map<string, IssueGroup>();
+  for (const w of worklogs) {
+    if (w.issueKey) {
+      const existing = issueMap.get(w.issueKey);
+      if (existing) {
+        existing.totalSeconds += w.timeSpentSeconds;
+      } else {
+        issueMap.set(w.issueKey, {
+          issueKey: w.issueKey,
+          issueSummary: w.issueSummary || "",
+          issueStatus: w.issueStatus,
+          totalSeconds: w.timeSpentSeconds,
+        });
+      }
+    }
+  }
+
+  // Group by status
+  const grouped = new Map<string, IssueGroup[]>();
+  for (const issue of issueMap.values()) {
+    const group = getStatusGroup(issue.issueStatus);
+    if (!grouped.has(group)) {
+      grouped.set(group, []);
+    }
+    grouped.get(group)!.push(issue);
+  }
+
+  // Sort groups and issues
+  const sortedGroups = Array.from(grouped.entries())
+    .sort(([a], [b]) => getStatusOrder(a) - getStatusOrder(b))
+    .map(([name, issues]) => [
+      name,
+      issues.sort((a, b) => b.totalSeconds - a.totalSeconds),
+    ] as [string, IssueGroup[]]);
+
+  const totalSeconds = worklogs.reduce((sum, w) => sum + w.timeSpentSeconds, 0);
   const currentElapsed =
-    trackingState?.isTracking && trackingState.startedAt
-      ? getElapsedTime(trackingState.startedAt)
-      : 0;
+    trackingState?.isTracking && trackingState.startedAt ? getElapsedTime(trackingState.startedAt) : 0;
 
   return (
     <List
@@ -166,55 +236,56 @@ export default function Command() {
         </List.Dropdown>
       }
     >
-      <List.Section title={`Total: ${formatDuration(totalSeconds)}`}>
-        {trackingState?.isTracking && trackingState.issueKey && (
+      {trackingState?.isTracking && trackingState.issueKey && (
+        <List.Section title="Currently Tracking">
           <List.Item
-            key="current-tracking"
-            icon={{ source: Icon.Clock, tintColor: "green" }}
-            title={`Currently Tracking: ${trackingState.issueKey}`}
+            icon={{ source: Icon.Clock, tintColor: Color.Green }}
+            title={trackingState.issueKey}
             subtitle={formatDuration(currentElapsed)}
-            accessories={[{ tag: "Active" }]}
+            accessories={[{ tag: { value: "Active", color: Color.Green } }]}
             actions={
               <ActionPanel>
                 <Action title="Stop Tracking" icon={Icon.Stop} onAction={handleStopTracking} />
-                <Action.OpenInBrowser
-                  title="Open Issue"
-                  url={`${jiraBaseUrl}/browse/${trackingState.issueKey}`}
-                />
+                <Action.OpenInBrowser title="Open Issue" url={`${jiraBaseUrl}/browse/${trackingState.issueKey}`} />
               </ActionPanel>
             }
           />
-        )}
-        {worklogs.map((worklog, index) => (
-          <List.Item
-            key={`${worklog.id}-${index}`}
-            icon={Icon.Document}
-            title={worklog.issueKey || worklog.issueId}
-            subtitle={worklog.issueSummary}
-            accessories={[
-              { text: formatDuration(worklog.timeSpentSeconds) },
-              { text: formatDateTime(worklog.started), icon: Icon.Calendar },
-            ]}
-            actions={
-              <ActionPanel>
-                {worklog.issueKey && (
-                  <>
-                    <Action.OpenInBrowser
-                      title="Open Issue in Browser"
-                      url={`${jiraBaseUrl}/browse/${worklog.issueKey}`}
-                    />
-                    <Action
-                      title="Start Tracking This Issue"
-                      icon={Icon.Play}
-                      onAction={() => handleStartTracking(worklog.issueKey!)}
-                    />
-                  </>
-                )}
-              </ActionPanel>
-            }
-          />
-        ))}
-      </List.Section>
+        </List.Section>
+      )}
+
+      <List.Section title={`Total: ${formatDuration(totalSeconds)}`} subtitle={`${issueMap.size} issues`} />
+
+      {sortedGroups.map(([groupName, issues]) => (
+        <List.Section key={groupName} title={groupName} subtitle={`${issues.length} issues`}>
+          {issues.map((issue) => (
+            <List.Item
+              key={issue.issueKey}
+              icon={Icon.Document}
+              title={`[${issue.issueKey}] ${issue.issueSummary || "No summary"}`}
+              accessories={[
+                issue.issueStatus
+                  ? { tag: { value: issue.issueStatus, color: getStatusColor(issue.issueStatus) } }
+                  : {},
+                { text: formatDuration(issue.totalSeconds) },
+                trackingState?.issueKey === issue.issueKey
+                  ? { tag: { value: "Active", color: Color.Green } }
+                  : {},
+              ]}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="Start Tracking"
+                    icon={Icon.Play}
+                    onAction={() => handleStartTracking(issue.issueKey)}
+                  />
+                  <Action.OpenInBrowser title="Open in Jira" url={`${jiraBaseUrl}/browse/${issue.issueKey}`} />
+                </ActionPanel>
+              }
+            />
+          ))}
+        </List.Section>
+      ))}
+
       {worklogs.length === 0 && !isLoading && (
         <List.EmptyView
           icon={Icon.Clock}
