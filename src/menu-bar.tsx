@@ -1,12 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  MenuBarExtra,
-  Icon,
-  open,
-  launchCommand,
-  LaunchType,
-  getPreferenceValues,
-} from "@raycast/api";
+import { MenuBarExtra, Icon, open, launchCommand, LaunchType, getPreferenceValues } from "@raycast/api";
 import { getTrackingState, clearTrackingState } from "./storage";
 import { stopTimer } from "./api";
 import { formatDuration, getElapsedTime } from "./utils";
@@ -113,16 +106,8 @@ export default function Command() {
         />
       )}
       <MenuBarExtra.Separator />
-      <MenuBarExtra.Item
-        title="View Today's Time"
-        icon={Icon.Calendar}
-        onAction={openViewTimeEntries}
-      />
-      <MenuBarExtra.Item
-        title="Open Clockwork in Jira"
-        icon={Icon.Link}
-        onAction={openClockwork}
-      />
+      <MenuBarExtra.Item title="View Today's Time" icon={Icon.Calendar} onAction={openViewTimeEntries} />
+      <MenuBarExtra.Item title="Open Clockwork in Jira" icon={Icon.Link} onAction={openClockwork} />
     </MenuBarExtra>
   );
 }

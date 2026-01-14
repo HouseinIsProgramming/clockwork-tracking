@@ -32,7 +32,8 @@ function getStatusColor(status?: string): Color {
   if (s.includes("done") || s.includes("closed") || s.includes("resolved")) return Color.Green;
   if (s.includes("testing") || s.includes("review") || s.includes("qa")) return Color.Blue;
   if (s.includes("progress") || s.includes("development")) return Color.Yellow;
-  if (s.includes("backlog") || s.includes("to do") || s.includes("todo") || s.includes("open")) return Color.SecondaryText;
+  if (s.includes("backlog") || s.includes("to do") || s.includes("todo") || s.includes("open"))
+    return Color.SecondaryText;
   return Color.SecondaryText;
 }
 
@@ -50,11 +51,11 @@ function getStatusGroup(status?: string): string {
 function getStatusOrder(group: string): number {
   const order: Record<string, number> = {
     "In Progress": 0,
-    "Testing": 1,
+    Testing: 1,
     "To Do": 2,
-    "Backlog": 3,
-    "Done": 4,
-    "Other": 5,
+    Backlog: 3,
+    Done: 4,
+    Other: 5,
   };
   return order[group] ?? 99;
 }
@@ -182,7 +183,7 @@ export default function Command() {
     .filter(
       (issue) =>
         issue.issueKey.toLowerCase().includes(searchText.toLowerCase()) ||
-        issue.issueSummary.toLowerCase().includes(searchText.toLowerCase())
+        issue.issueSummary.toLowerCase().includes(searchText.toLowerCase()),
     )
     .sort((a, b) => (a.issueSummary || "").localeCompare(b.issueSummary || ""));
 
@@ -197,9 +198,7 @@ export default function Command() {
   }
 
   // Sort groups by priority order
-  const sortedGroups = Array.from(grouped.entries()).sort(
-    ([a], [b]) => getStatusOrder(a) - getStatusOrder(b)
-  );
+  const sortedGroups = Array.from(grouped.entries()).sort(([a], [b]) => getStatusOrder(a) - getStatusOrder(b));
 
   const currentElapsed =
     currentState?.isTracking && currentState.startedAt ? getElapsedTime(currentState.startedAt) : 0;
@@ -235,15 +234,9 @@ export default function Command() {
               icon={Icon.Document}
               title={`[${issue.issueKey}] ${issue.issueSummary || "No summary"}`}
               accessories={[
-                issue.status
-                  ? { tag: { value: issue.status, color: getStatusColor(issue.status) } }
-                  : {},
-                issue.totalSeconds
-                  ? { text: formatDuration(issue.totalSeconds) }
-                  : {},
-                currentState?.issueKey === issue.issueKey
-                  ? { tag: { value: "Active", color: Color.Green } }
-                  : {},
+                issue.status ? { tag: { value: issue.status, color: getStatusColor(issue.status) } } : {},
+                issue.totalSeconds ? { text: formatDuration(issue.totalSeconds) } : {},
+                currentState?.issueKey === issue.issueKey ? { tag: { value: "Active", color: Color.Green } } : {},
               ]}
               actions={
                 <ActionPanel>
@@ -260,20 +253,22 @@ export default function Command() {
         </List.Section>
       ))}
 
-      {searchText && extractIssueKey(searchText) && !filteredIssues.some((i) => i.issueKey === extractIssueKey(searchText)) && (
-        <List.Section title="Start New">
-          <List.Item
-            icon={Icon.Plus}
-            title={`Track ${extractIssueKey(searchText)}`}
-            subtitle="Start tracking this issue"
-            actions={
-              <ActionPanel>
-                <Action title="Start Tracking" icon={Icon.Play} onAction={handleCustomIssue} />
-              </ActionPanel>
-            }
-          />
-        </List.Section>
-      )}
+      {searchText &&
+        extractIssueKey(searchText) &&
+        !filteredIssues.some((i) => i.issueKey === extractIssueKey(searchText)) && (
+          <List.Section title="Start New">
+            <List.Item
+              icon={Icon.Plus}
+              title={`Track ${extractIssueKey(searchText)}`}
+              subtitle="Start tracking this issue"
+              actions={
+                <ActionPanel>
+                  <Action title="Start Tracking" icon={Icon.Play} onAction={handleCustomIssue} />
+                </ActionPanel>
+              }
+            />
+          </List.Section>
+        )}
 
       {recentIssues.length === 0 && !isLoading && (
         <List.EmptyView

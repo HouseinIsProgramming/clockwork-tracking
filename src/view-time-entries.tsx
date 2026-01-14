@@ -62,11 +62,11 @@ function getStatusGroup(status?: string): string {
 function getStatusOrder(group: string): number {
   const order: Record<string, number> = {
     "In Progress": 0,
-    "Testing": 1,
+    Testing: 1,
     "To Do": 2,
-    "Backlog": 3,
-    "Done": 4,
-    "Other": 5,
+    Backlog: 3,
+    Done: 4,
+    Other: 5,
   };
   return order[group] ?? 99;
 }
@@ -216,10 +216,7 @@ export default function Command() {
   // Sort groups and issues
   const sortedGroups = Array.from(grouped.entries())
     .sort(([a], [b]) => getStatusOrder(a) - getStatusOrder(b))
-    .map(([name, issues]) => [
-      name,
-      issues.sort((a, b) => b.totalSeconds - a.totalSeconds),
-    ] as [string, IssueGroup[]]);
+    .map(([name, issues]) => [name, issues.sort((a, b) => b.totalSeconds - a.totalSeconds)] as [string, IssueGroup[]]);
 
   const totalSeconds = worklogs.reduce((sum, w) => sum + w.timeSpentSeconds, 0);
   const currentElapsed =
@@ -267,9 +264,7 @@ export default function Command() {
                   ? { tag: { value: issue.issueStatus, color: getStatusColor(issue.issueStatus) } }
                   : {},
                 { text: formatDuration(issue.totalSeconds) },
-                trackingState?.issueKey === issue.issueKey
-                  ? { tag: { value: "Active", color: Color.Green } }
-                  : {},
+                trackingState?.issueKey === issue.issueKey ? { tag: { value: "Active", color: Color.Green } } : {},
               ]}
               actions={
                 <ActionPanel>

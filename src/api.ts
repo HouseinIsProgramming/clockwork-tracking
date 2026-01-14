@@ -82,13 +82,15 @@ export async function getWorklogs(startDate: string, endDate: string): Promise<W
 
   return worklogs.map((w) => {
     const raw = w as unknown as Record<string, unknown>;
-    const issue = raw.issue as {
-      key?: string;
-      fields?: {
-        summary?: string;
-        status?: { name?: string };
-      };
-    } | undefined;
+    const issue = raw.issue as
+      | {
+          key?: string;
+          fields?: {
+            summary?: string;
+            status?: { name?: string };
+          };
+        }
+      | undefined;
 
     return {
       id: String(w.id || Math.random()),
