@@ -27,6 +27,29 @@ Track time in [Clockwork Pro](https://marketplace.atlassian.com/apps/1218539/clo
 | Open Clockwork in Jira | Opens Clockwork timesheet |
 | Open Current Issue | Opens tracked issue in browser |
 
+## Local Installation (For Teams)
+
+This extension isn't published to the Raycast Store. To install locally:
+
+### From Source
+```bash
+git clone <repo-url>
+cd clockwork-tracking
+npm install
+npm run build
+```
+
+Then in Raycast: **Extensions > + > Import Extension** and select the `clockwork-tracking` folder.
+
+### From Zip
+1. Unzip to a permanent location (e.g., `~/Extensions/clockwork-tracking`)
+2. Open terminal in the folder and run:
+   ```bash
+   npm install
+   npm run build
+   ```
+3. In Raycast: **Extensions > + > Import Extension** and select the folder
+
 ## Script Command (Optional)
 
 For inline status in Raycast search results, add the script command:
