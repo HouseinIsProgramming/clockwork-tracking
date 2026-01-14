@@ -11,20 +11,28 @@ import {
   LaunchType,
 } from "@raycast/api";
 import { getWorklogs, startTimer, stopTimer } from "./api";
-import { getTrackingState, setTrackingState, clearTrackingState, addRecentIssue } from "./storage";
+import {
+  getTrackingState,
+  setTrackingState,
+  clearTrackingState,
+  addRecentIssue,
+  getCachedWorklogs,
+  setCachedWorklogs,
+  addRecentIssueWithSummary,
+} from "./storage";
 import { formatDuration, formatDateTime, getDateRange, getElapsedTime } from "./utils";
 import { Worklog, Preferences, DatePeriod, TrackingState } from "./types";
 
 const PERIODS: { id: DatePeriod; title: string }[] = [
+  { id: "last-7-days", title: "Last 7 Days" },
   { id: "today", title: "Today" },
   { id: "yesterday", title: "Yesterday" },
   { id: "this-week", title: "This Week" },
-  { id: "last-7-days", title: "Last 7 Days" },
   { id: "this-month", title: "This Month" },
 ];
 
 export default function Command() {
-  const [period, setPeriod] = useState<DatePeriod>("today");
+  const [period, setPeriod] = useState<DatePeriod>("last-7-days");
   const [worklogs, setWorklogs] = useState<Worklog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [trackingState, setLocalTrackingState] = useState<TrackingState | null>(null);
@@ -35,17 +43,36 @@ export default function Command() {
   }, [period]);
 
   async function loadData() {
-    setIsLoading(true);
+    // Load cached data first for instant display
+    const [cached, state] = await Promise.all([getCachedWorklogs(period), getTrackingState()]);
+    if (cached && cached.length > 0) {
+      setWorklogs(cached);
+      setIsLoading(false);
+    }
+    setLocalTrackingState(state);
+
+    // Fetch fresh data in background
     try {
-      const [entries, state] = await Promise.all([fetchWorklogs(), getTrackingState()]);
+      const entries = await fetchWorklogs();
       setWorklogs(entries);
-      setLocalTrackingState(state);
+      await setCachedWorklogs(period, entries);
+
+      // Store unique issues for start-tracking list
+      const seen = new Set<string>();
+      for (const entry of entries) {
+        if (entry.issueKey && !seen.has(entry.issueKey)) {
+          seen.add(entry.issueKey);
+          await addRecentIssueWithSummary(entry.issueKey, entry.issueSummary || "", entry.issueStatus);
+        }
+      }
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to Load Worklogs",
-        message: error instanceof Error ? error.message : "An error occurred",
-      });
+      if (!cached || cached.length === 0) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Failed to Load Worklogs",
+          message: error instanceof Error ? error.message : "An error occurred",
+        });
+      }
     } finally {
       setIsLoading(false);
     }
@@ -53,7 +80,8 @@ export default function Command() {
 
   async function fetchWorklogs(): Promise<Worklog[]> {
     const { start, end } = getDateRange(period);
-    return getWorklogs(start, end);
+    const entries = await getWorklogs(start, end);
+    return entries.sort((a, b) => new Date(b.started).getTime() - new Date(a.started).getTime());
   }
 
   async function handleStartTracking(issueKey: string) {

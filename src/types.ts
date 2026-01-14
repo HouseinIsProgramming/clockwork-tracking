@@ -15,6 +15,7 @@ export interface Worklog {
   issueId: string;
   issueKey?: string;
   issueSummary?: string;
+  issueStatus?: string;
   timeSpentSeconds: number;
   started: string;
   authorAccountId?: string;
