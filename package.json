@@ -12,7 +12,7 @@
     {
       "name": "apiToken",
       "title": "API Token",
-      "description": "Clockwork API token from Jira: Apps > Clockwork > API tokens",
+      "description": "Get from: Jira > Apps > Clockwork > API Tokens (or visit {your-jira}/plugins/servlet/ac/clockwork-cloud/clockwork-api-tokens)",
       "type": "password",
       "required": true
     },
@@ -26,8 +26,8 @@
     },
     {
       "name": "accountId",
-      "title": "Jira Account ID",
-      "description": "Your Atlassian account ID (find in Jira profile URL or Clockwork settings)",
+      "title": "Jira Account ID (Optional)",
+      "description": "Find in Jira: click your avatar > Profile > copy ID from URL after /people/. Filters worklogs to only yours.",
       "type": "textfield",
       "required": false,
       "placeholder": "712020:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
