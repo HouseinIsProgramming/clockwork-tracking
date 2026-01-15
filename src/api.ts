@@ -103,3 +103,44 @@ export async function getWorklogs(startDate: string, endDate: string): Promise<W
     };
   });
 }
+
+export async function createWorklog(
+  issueKey: string,
+  startedAt: Date,
+  timeSpentSeconds: number,
+): Promise<void> {
+  const { jiraBaseUrl, jiraEmail, jiraApiToken } = getPreferenceValues<Preferences>();
+
+  if (!jiraEmail || !jiraApiToken) {
+    throw new Error("Jira email and API token required. Configure in Raycast preferences.");
+  }
+
+  const auth = btoa(`${jiraEmail}:${jiraApiToken}`);
+  const url = `${jiraBaseUrl}/rest/api/3/issue/${issueKey}/worklog`;
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${auth}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      started: startedAt.toISOString().replace("Z", "+0000"),
+      timeSpentSeconds,
+    }),
+  });
+
+  if (response.status === 401) {
+    throw new Error("Invalid Jira credentials. Check email and API token in preferences.");
+  }
+
+  if (response.status === 404) {
+    throw new Error(`Issue ${issueKey} not found.`);
+  }
+
+  if (!response.ok) {
+    const errorData = (await response.json().catch(() => ({}))) as { errorMessages?: string[] };
+    const msg = errorData.errorMessages?.join(", ") || `Jira API error: ${response.status}`;
+    throw new Error(msg);
+  }
+}

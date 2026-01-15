@@ -2,11 +2,14 @@ export interface Preferences {
   apiToken: string;
   jiraBaseUrl: string;
   accountId?: string;
+  jiraEmail?: string;
+  jiraApiToken?: string;
 }
 
 export interface TrackingState {
   isTracking: boolean;
   issueKey: string | null;
+  issueSummary: string | null;
   startedAt: string | null;
 }
 
@@ -38,5 +41,6 @@ export type DatePeriod = "today" | "yesterday" | "this-week" | "last-7-days" | "
 export const DEFAULT_TRACKING_STATE: TrackingState = {
   isTracking: false,
   issueKey: null,
+  issueSummary: null,
   startedAt: null,
 };

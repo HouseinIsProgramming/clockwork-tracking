@@ -133,10 +133,12 @@ export default function Command() {
 
       await startTimer(issueKey);
 
+      const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
       const newState: TrackingState = {
         isTracking: true,
         issueKey,
-        startedAt: new Date().toISOString(),
+        issueSummary: summary || null,
+        startedAt: thirtyMinutesAgo.toISOString(),
       };
       await setTrackingState(newState);
       await addRecentIssue(issueKey);

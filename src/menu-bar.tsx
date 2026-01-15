@@ -45,7 +45,7 @@ export default function Command() {
     try {
       await stopTimer(state.issueKey);
       await clearTrackingState();
-      setState({ isTracking: false, issueKey: null, startedAt: null });
+      setState({ isTracking: false, issueKey: null, issueSummary: null, startedAt: null });
       setElapsedTime(0);
     } catch (error) {
       console.error("Failed to stop timer:", error);
@@ -73,6 +73,11 @@ export default function Command() {
 
   const isTracking = state?.isTracking && state.issueKey;
   const title = isTracking ? `${state.issueKey} ${formatDuration(elapsedTime)}` : undefined;
+  const truncatedSummary = state?.issueSummary
+    ? state.issueSummary.length > 40
+      ? state.issueSummary.slice(0, 40) + "..."
+      : state.issueSummary
+    : null;
 
   return (
     <MenuBarExtra icon={Icon.Clock} title={title} isLoading={isLoading}>
@@ -80,7 +85,7 @@ export default function Command() {
         <>
           <MenuBarExtra.Item
             title={`Tracking: ${state.issueKey}`}
-            subtitle={formatDuration(elapsedTime)}
+            subtitle={truncatedSummary || formatDuration(elapsedTime)}
             icon={Icon.Clock}
           />
           <MenuBarExtra.Separator />

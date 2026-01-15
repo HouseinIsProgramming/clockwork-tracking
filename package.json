@@ -31,6 +31,21 @@
       "type": "textfield",
       "required": false,
       "placeholder": "712020:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+    },
+    {
+      "name": "jiraEmail",
+      "title": "Jira Email (for Quick Log)",
+      "description": "Your Atlassian account email. Required for Quick Log command.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "you@company.com"
+    },
+    {
+      "name": "jiraApiToken",
+      "title": "Jira API Token (for Quick Log)",
+      "description": "Create at: https://id.atlassian.com/manage-profile/security/api-tokens",
+      "type": "password",
+      "required": false
     }
   ],
   "commands": [
@@ -75,6 +90,12 @@
       "title": "Open Current Issue",
       "description": "Open the currently tracked issue in browser",
       "mode": "no-view"
+    },
+    {
+      "name": "quick-log",
+      "title": "Quick Log Time",
+      "description": "Quickly log time to a Jira issue",
+      "mode": "view"
     }
   ],
   "dependencies": {

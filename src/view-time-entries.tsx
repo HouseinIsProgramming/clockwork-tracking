@@ -120,17 +120,19 @@ export default function Command() {
     return getWorklogs(start, end);
   }
 
-  async function handleStartTracking(issueKey: string) {
+  async function handleStartTracking(issueKey: string, summary?: string) {
     try {
       if (trackingState?.isTracking && trackingState.issueKey) {
         await stopTimer(trackingState.issueKey);
       }
 
       await startTimer(issueKey);
+      const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
       const newState: TrackingState = {
         isTracking: true,
         issueKey,
-        startedAt: new Date().toISOString(),
+        issueSummary: summary || null,
+        startedAt: thirtyMinutesAgo.toISOString(),
       };
       await setTrackingState(newState);
       await addRecentIssue(issueKey);
@@ -162,7 +164,7 @@ export default function Command() {
     try {
       await stopTimer(trackingState.issueKey);
       await clearTrackingState();
-      setLocalTrackingState({ isTracking: false, issueKey: null, startedAt: null });
+      setLocalTrackingState({ isTracking: false, issueKey: null, issueSummary: null, startedAt: null });
 
       await showToast({
         style: Toast.Style.Success,
@@ -271,7 +273,7 @@ export default function Command() {
                   <Action
                     title="Start Tracking"
                     icon={Icon.Play}
-                    onAction={() => handleStartTracking(issue.issueKey)}
+                    onAction={() => handleStartTracking(issue.issueKey, issue.issueSummary)}
                   />
                   <Action.OpenInBrowser title="Open in Jira" url={`${jiraBaseUrl}/browse/${issue.issueKey}`} />
                 </ActionPanel>
