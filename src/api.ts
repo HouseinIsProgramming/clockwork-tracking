@@ -104,11 +104,7 @@ export async function getWorklogs(startDate: string, endDate: string): Promise<W
   });
 }
 
-export async function createWorklog(
-  issueKey: string,
-  startedAt: Date,
-  timeSpentSeconds: number,
-): Promise<void> {
+export async function createWorklog(issueKey: string, startedAt: Date, timeSpentSeconds: number): Promise<void> {
   const { jiraBaseUrl, jiraEmail, jiraApiToken } = getPreferenceValues<Preferences>();
 
   if (!jiraEmail || !jiraApiToken) {
@@ -116,7 +112,31 @@ export async function createWorklog(
   }
 
   const auth = btoa(`${jiraEmail}:${jiraApiToken}`);
-  const url = `${jiraBaseUrl}/rest/api/3/issue/${issueKey}/worklog`;
+  const baseUrl = jiraBaseUrl.replace(/\/+$/, ""); // Remove trailing slashes
+
+  // First verify the issue exists and we have access
+  const issueUrl = `${baseUrl}/rest/api/3/issue/${issueKey}`;
+  const issueCheck = await fetch(issueUrl, {
+    method: "GET",
+    headers: {
+      Authorization: `Basic ${auth}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (issueCheck.status === 401) {
+    throw new Error(`Auth failed. Verify email (${jiraEmail}) matches your Jira login.`);
+  }
+
+  if (issueCheck.status === 404) {
+    throw new Error(`Issue ${issueKey} not found via API (using ${jiraEmail}). You can see it in browser but API can't - check if email matches your Jira login.`);
+  }
+
+  if (issueCheck.status === 403) {
+    throw new Error(`No access to ${issueKey}. Your Jira account may not have permission.`);
+  }
+
+  const url = `${baseUrl}/rest/api/3/issue/${issueKey}/worklog`;
 
   const response = await fetch(url, {
     method: "POST",
@@ -134,8 +154,15 @@ export async function createWorklog(
     throw new Error("Invalid Jira credentials. Check email and API token in preferences.");
   }
 
+  if (response.status === 403) {
+    throw new Error(`No permission to log time on ${issueKey}. Check your Jira access.`);
+  }
+
   if (response.status === 404) {
-    throw new Error(`Issue ${issueKey} not found.`);
+    // Try to get more details
+    const errorData = (await response.json().catch(() => ({}))) as { errorMessages?: string[] };
+    const details = errorData.errorMessages?.join(", ") || "";
+    throw new Error(`Issue ${issueKey} not found. Check: 1) Issue exists 2) Jira URL is correct (${baseUrl}) 3) You have access. ${details}`);
   }
 
   if (!response.ok) {

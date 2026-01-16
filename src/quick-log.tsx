@@ -216,7 +216,7 @@ export default function Command() {
         placeholder="HH:MM"
         value={endTime}
         onChange={handleEndTimeChange}
-        info="Or enter duration below"
+        info="Updates duration automatically"
       />
       <Form.TextField
         id="duration"

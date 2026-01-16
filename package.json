@@ -35,7 +35,7 @@
     {
       "name": "jiraEmail",
       "title": "Jira Email (for Quick Log)",
-      "description": "Your Atlassian account email. Required for Quick Log command.",
+      "description": "Your Atlassian account email. Required only for Quick Log command.",
       "type": "textfield",
       "required": false,
       "placeholder": "you@company.com"
